@@ -11,6 +11,10 @@ before (2.5.1 landed in `pom.xml` at `fe2bf3a` and in the README only at `dba8a8
 
 ---
 
+## 2.7.0-beta.4 — prepared 2026-12-03
+
+Version bump for the next org beta: everything merged to main since the 2.7.0-beta.3 release.
+
 ## 2.7.0-beta.3 — prepared 2026-11-13, for the 0.5.0-beta.2 org release
 
 A security dependency update on top of 2.7.0-beta.1.
