@@ -21,7 +21,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import java.util.Locale;
 
 /**
  * A3 SERVICE-LOCAL BFF SESSION AUTHENTICATION — bridges an opaque {@code bff_}
@@ -194,7 +193,7 @@ public class BffCookieAuthenticationWebFilter implements WebFilter {
         if (roles != null) {
             for (String role : roles) {
                 if (role != null && !role.isBlank()) {
-                    String authority = "ROLE_" + role.trim().toUpperCase(Locale.ROOT);
+                    String authority = "ROLE_" + role.trim().toUpperCase();
                     if (!"ROLE_USER".equals(authority)) {
                         authorities.add(new SimpleGrantedAuthority(authority));
                     }

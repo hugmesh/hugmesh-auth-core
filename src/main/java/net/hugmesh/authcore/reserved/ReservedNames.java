@@ -2,7 +2,6 @@ package net.hugmesh.authcore.reserved;
 
 import java.text.Normalizer;
 import java.util.Set;
-import java.util.Locale;
 
 /**
  * The platform-wide RESERVED USERNAME / PREFIX list and the username
@@ -163,18 +162,11 @@ public final class ReservedNames {
      */
     public static String normalize(String raw) {
         if (raw == null) return "";
-        String n = fold(Normalizer.normalize(raw, Normalizer.Form.NFKC));
+        String n = Normalizer.normalize(raw, Normalizer.Form.NFKC).trim().toLowerCase();
         // Collapse separators (incl. '_' and '.') to '-' so the label matches
         // the slug a vanity subdomain would derive, then trim stray dashes.
         n = n.replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
         return n;
-    }
-
-    /** Trim and lower-case with {@link Locale#ROOT} (hugmesh-auth-core#15). A bare
-     *  {@code toLowerCase()} turns {@code ADMIN} into {@code admın} under a tr/az default
-     *  locale, and every reserved label with an upper-case {@code I} slipped past the guard. */
-    private static String fold(String s) {
-        return s.trim().toLowerCase(Locale.ROOT);
     }
 
     /**
@@ -189,7 +181,7 @@ public final class ReservedNames {
         // Raw lower-cased form catches the underscore-prefixed labels that are
         // stored verbatim in the set (_matrix, _fragments, _remotes) — normalise()
         // collapses their leading '_' away, so the literal must be matched too.
-        String raw = fold(username);
+        String raw = username.trim().toLowerCase();
         if (RESERVED.contains(raw) || RESERVED_PLATFORM_INTERNAL.contains(raw)) return true;
         String n = normalize(username);
         if (n.isEmpty()) return false;
