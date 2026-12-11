@@ -12,7 +12,6 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Locale;
 
 /**
  * Reactive wrapper around the parts of the Casdoor admin API the BFF needs to make
@@ -123,7 +122,7 @@ public class CasdoorAdminClient {
      * @param roles    the lowercase least-privilege role set (never includes admin)
      */
     public Mono<Void> ensureLiteralUser(String username, String email, List<String> roles) {
-        String name = username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
+        String name = username == null ? "" : username.trim().toLowerCase();
         return getUser(name)
                 .flatMap(existing -> setForbidden(name, email, false).thenReturn(existing))
                 .switchIfEmpty(addUser(name, email).then(Mono.just(Map.<String, Object>of())))
@@ -463,7 +462,7 @@ public class CasdoorAdminClient {
         if (roles == null || roles.isEmpty()) return Mono.empty();
         Mono<Void> chain = Mono.empty();
         for (String role : roles) {
-            String roleName = "ROLE_" + role.trim().toUpperCase(Locale.ROOT);
+            String roleName = "ROLE_" + role.trim().toUpperCase();
             chain = chain.then(addUserToRole(roleName, organization + "/" + username));
         }
         return chain;
@@ -526,7 +525,7 @@ public class CasdoorAdminClient {
      *  for provider "google". Public so the API layer can derive + gate the SAME
      *  candidate this client would mint. */
     public static String usernameOf(String provider, String handle) {
-        String h = handle == null ? "" : handle.trim().toLowerCase(Locale.ROOT);
+        String h = handle == null ? "" : handle.trim().toLowerCase();
         int at = h.indexOf('@');
         return at > 0 ? h.substring(0, at) : h;
     }
