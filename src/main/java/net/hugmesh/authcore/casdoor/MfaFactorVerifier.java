@@ -1,6 +1,7 @@
 package net.hugmesh.authcore.casdoor;
 
 import reactor.core.publisher.Mono;
+import java.util.Locale;
 
 /**
  * Verifies a presented SECOND FACTOR (TOTP code / WebAuthn assertion / recovery code)
@@ -39,7 +40,7 @@ public interface MfaFactorVerifier {
         /** Parse a request {@code factor} string (case-insensitive); null for an unknown kind. */
         public static Factor parse(String s) {
             if (s == null) return null;
-            String v = s.trim().toLowerCase();
+            String v = s.trim().toLowerCase(Locale.ROOT);
             return switch (v) {
                 case "totp", "otp" -> TOTP;
                 case "webauthn", "u2f", "passkey" -> WEBAUTHN;

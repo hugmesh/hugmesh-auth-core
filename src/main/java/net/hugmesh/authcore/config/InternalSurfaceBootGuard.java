@@ -6,6 +6,7 @@ import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
+import java.util.Locale;
 
 /**
  * PROD-PROFILE startup guard for the privilege-bearing {@code /bff/internal/**} surface. That
@@ -39,7 +40,7 @@ public class InternalSurfaceBootGuard implements SmartInitializingSingleton {
             @Value("${server.ssl.enabled:false}") boolean sslEnabled,
             @Value("${server.ssl.client-auth:none}") String clientAuth) {
         this.sslEnabled = sslEnabled;
-        this.clientAuth = clientAuth == null ? "none" : clientAuth.trim().toLowerCase();
+        this.clientAuth = clientAuth == null ? "none" : clientAuth.trim().toLowerCase(Locale.ROOT);
     }
 
     @Override

@@ -11,6 +11,7 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Recovery (backup) codes: a SET of high-entropy one-time codes shown ONCE at enroll, of
@@ -100,7 +101,7 @@ public class RecoveryCodeService {
 
     /** Normalise a presented code (strip separators, upper-case) for a format-tolerant compare. */
     static String normalise(String code) {
-        return code.replace("-", "").replace(" ", "").trim().toUpperCase();
+        return code.replace("-", "").replace(" ", "").trim().toUpperCase(Locale.ROOT);
     }
 
     /**
