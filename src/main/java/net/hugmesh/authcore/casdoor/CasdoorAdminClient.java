@@ -4,7 +4,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.lang.Nullable;
 import org.springframework.web.reactive.function.client.WebClient;
-import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Mono;
 import net.hugmesh.authcore.username.UsernameGate;
 
@@ -26,7 +25,6 @@ import java.util.Locale;
  *   <li>{@link #ensureUser} — get-user then add-user (or update-user to clear
  *       {@code isForbidden}); the real identity for an invited Gmail/Discord.</li>
  *   <li>{@link #disableUser} — update-user {@code isForbidden=true}.</li>
- *   <li>{@link #lookupEmail} — get-user, read-only: the profile email on file.</li>
  *   <li>{@link #addUserToRole} / {@link #removeUserFromRole} — get-role +
  *       update-role whole-list replace (Casdoor has no add-one-member call).</li>
  * </ul>
@@ -148,35 +146,6 @@ public class CasdoorAdminClient {
         String username = usernameOf(provider, handle);
         return setForbidden(username, null, true)
                 .doOnSuccess(v -> log.info("[casdoor] disabled user {}/{}", organization, username));
-    }
-
-    /**
-     * The profile email Casdoor holds for {@code username} in this organization, for a caller
-     * that knows a Casdoor username but needs a mail address (the admin-bff email notification
-     * channel). Read-only: one get-user call, nothing is written.
-     *
-     * <p>Empty when the user is absent (Casdoor answers a non-ok status with null
-     * {@code data}, or a 404) or has no email on file. Unlike the get-user step inside
-     * {@link #ensureUser}, a lookup that FAILS (a transport error or any other HTTP error
-     * status) is an ERROR, not empty: a caller that turns empty into a terminal skip must be
-     * able to retry an outage instead of quietly dropping the mail.
-     *
-     * @param username the Casdoor username, without the organization prefix
-     */
-    public Mono<String> lookupEmail(String username) {
-        String name = username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
-        if (name.isEmpty()) {
-            return Mono.empty();
-        }
-        return http.get()
-                .uri(uri -> uri.path("/api/get-user").queryParam("id", organization + "/" + name).build())
-                .retrieve()
-                .bodyToMono(Map.class)
-                .onErrorResume(WebClientResponseException.NotFound.class, e -> Mono.empty())
-                .mapNotNull(body -> body.get("data") instanceof Map<?, ?> data ? data.get("email") : null)
-                .filter(String.class::isInstance)
-                .map(email -> ((String) email).trim())
-                .filter(email -> !email.isEmpty());
     }
 
     // ── User primitives ────────────────────────────────────────────────
