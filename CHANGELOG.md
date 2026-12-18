@@ -11,6 +11,10 @@ before (2.5.1 landed in `pom.xml` at `fe2bf3a` and in the README only at `dba8a8
 
 ---
 
+## 2.7.0-beta.6 — prepared 2026-12-17
+
+Version bump for the next beta: adds `CasdoorAdminClient#lookupEmail` (#47) and builds on hugmesh-parent 2.10.0-beta.3 (#46).
+
 ## 2.7.0-beta.5 — prepared 2026-12-16
 
 Version bump for the next org beta: everything merged to main since the 2.7.0-beta.4 release.
