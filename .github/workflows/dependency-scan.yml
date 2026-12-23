@@ -13,12 +13,14 @@
 # NVD feed cache, and the NVD_API_KEY org secret passed in a private property file, never on
 # argv. See hugmesh-generator docs/NVD-API-KEY.md.
 #
-# TWO DIFFERENCES, both because this repo is a library:
+# THREE DIFFERENCES from forum-bff's job:
 #   * It scans the RESOLVED dependency jars, not the source tree. A checkout holds pom.xml and
 #     no jars, so scanning "." would find almost nothing. `dependency:copy-dependencies` with
 #     includeScope=runtime puts every compile and runtime jar (transitive ones included) in
 #     target/sca-deps, which is exactly what a consumer BFF inherits. Test-only jars are left
 #     out: they never ship.
+#   * False positives (a CPE that names another product than the jar) are suppressed in
+#     .github/dependency-check-suppressions.xml, each with its reason. Real findings never are.
 #   * The job FAILS on a finding at or above CVSS 7 (no continue-on-error), so a known-bad
 #     dependency shows as a red check. Required status checks cannot be set on this plan (see
 #     ci.yml), so it is advisory like `Build + test`: read it before merging. A weekly
@@ -151,6 +153,7 @@ jobs:
               --data ".nvd-cache" \
               --failOnCVSS "${SCA_FAIL_CVSS}" \
               --enableExperimental \
+              --suppression .github/dependency-check-suppressions.xml \
               --format HTML --format SARIF --format JSON \
               --propertyfile /run/secrets/nvd.properties 2>&1 | tee reports/sca/dependency-check.log
           rc=${PIPESTATUS[0]}
