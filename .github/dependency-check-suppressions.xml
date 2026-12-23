@@ -8,13 +8,13 @@
 -->
 <suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
 
-  <!-- spring-boot-netty and spring-boot-reactor-netty are Spring Boot's own Netty modules (versioned with Boot,
+  <!-- spring-boot-netty, spring-boot-reactor-netty and spring-boot-starter-reactor-netty are Spring Boot's own Netty modules (versioned with Boot,
        4.0.x). The name match maps it to the Netty project itself at version 4.0.x, so it inherits
        every Netty CVE since 2015. Netty's real jars (netty-transport, netty-codec-*) are scanned
        on their own and are NOT suppressed. -->
   <suppress>
-    <notes>spring-boot-netty and spring-boot-reactor-netty are Spring Boot modules, not Netty; Netty's own jars are scanned separately.</notes>
-    <filePath regex="true">.*[/\\]spring-boot-(reactor-)?netty-[0-9][^/\\]*\.jar$</filePath>
+    <notes>Spring Boot's spring-boot-*netty modules are Spring Boot modules, not Netty; Netty's own jars are scanned separately.</notes>
+    <filePath regex="true">.*[/\\]spring-boot-([a-z]+-)*netty-[0-9][^/\\]*\.jar$</filePath>
     <cpe>cpe:/a:netty:netty</cpe>
   </suppress>
 
