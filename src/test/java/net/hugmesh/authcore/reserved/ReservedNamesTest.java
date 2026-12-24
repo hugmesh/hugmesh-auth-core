@@ -40,10 +40,10 @@ class ReservedNamesTest {
     }
 
     @Test
-    void reservedSetIsExactlyTheCanonical82Labels() {
+    void reservedSetIsExactlyTheCanonical84Labels() {
         // Guards against silent drift from the canonical reserved-prefixes.yaml
         // (and the RESERVED[_LABELS] copies in hugmesh-federation-api /
-        // hugmesh-actions): the count must stay 82 (the union of gateway
+        // hugmesh-actions): the count must stay 84 (the union of gateway
         // prefixes, reserved subdomains, the hugmesh.games app prefixes, and the
         // defensive web/infra names — incl. the federated 'forum'/'phpbb' forum
         // labels). The neutral '@system' notification sender (Notifications PR3) is
@@ -64,11 +64,12 @@ class ReservedNamesTest {
         // `games-character-forge` + `games-shadows-of-the-net` (revision 9: the
         // Character Forge 3D fe-gateway route + the hugmesh.games wasm slugs of
         // the XR-chat track).
-        assertThat(ReservedNames.RESERVED).hasSize(82);
+        // 82 -> 84: `home` + `building` (revisions 10 and 11), the Home and building service.
+        assertThat(ReservedNames.RESERVED).hasSize(84);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"tube", "games-instances-console"})
+    @ValueSource(strings = {"tube", "games-instances-console", "home", "building"})
     void optionalServicePrefixesAreReserved(String label) {
         // `tube` (LocalTube /tube/content/** route) and `games-instances-console`
         // (the per-instance game-server console dispatcher Service targeted by the
@@ -197,7 +198,7 @@ class ReservedNamesTest {
     @Test
     void systemLivesInTheSeparatePlatformInternalSet_notTheCanonicalCrossRepoSet() {
         // 'system' is reserved via the SEPARATE platform-internal set, NOT the canonical
-        // RESERVED block — so it does NOT change the cross-repo size-82 contract below and
+        // RESERVED block — so it does NOT change the cross-repo size-84 contract below and
         // requires no byte-for-byte edit to the sibling ReservedNames copies.
         assertThat(ReservedNames.RESERVED).doesNotContain("system");
     }
