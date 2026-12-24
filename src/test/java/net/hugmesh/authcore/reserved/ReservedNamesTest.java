@@ -40,10 +40,10 @@ class ReservedNamesTest {
     }
 
     @Test
-    void reservedSetIsExactlyTheCanonical84Labels() {
+    void reservedSetIsExactlyTheCanonical85Labels() {
         // Guards against silent drift from the canonical reserved-prefixes.yaml
         // (and the RESERVED[_LABELS] copies in hugmesh-federation-api /
-        // hugmesh-actions): the count must stay 84 (the union of gateway
+        // hugmesh-actions): the count must stay 85 (the union of gateway
         // prefixes, reserved subdomains, the hugmesh.games app prefixes, and the
         // defensive web/infra names — incl. the federated 'forum'/'phpbb' forum
         // labels). The neutral '@system' notification sender (Notifications PR3) is
@@ -65,7 +65,17 @@ class ReservedNamesTest {
         // Character Forge 3D fe-gateway route + the hugmesh.games wasm slugs of
         // the XR-chat track).
         // 82 -> 84: `home` + `building` (revisions 10 and 11), the Home and building service.
-        assertThat(ReservedNames.RESERVED).hasSize(84);
+        // 84 -> 85: `apple-touch-icon.png` (revision 12), a domain's own touch icon (#1587).
+        assertThat(ReservedNames.RESERVED).hasSize(85);
+    }
+
+    @Test
+    void theAppleTouchIconFileIsReserved() {
+        // Canonical revision 12 (hugmesh-generator#1587): the fe-gateway sends
+        // /apple-touch-icon.png to admin-bff's per-domain icon, so no handle may take it.
+        assertThat(ReservedNames.isReserved("apple-touch-icon.png")).isTrue();
+        assertThat(ReservedNames.isReserved("Apple-Touch-Icon.PNG")).isTrue();
+        assertThat(ReservedNames.RESERVED).contains("apple-touch-icon.png");
     }
 
     @ParameterizedTest
@@ -198,7 +208,7 @@ class ReservedNamesTest {
     @Test
     void systemLivesInTheSeparatePlatformInternalSet_notTheCanonicalCrossRepoSet() {
         // 'system' is reserved via the SEPARATE platform-internal set, NOT the canonical
-        // RESERVED block — so it does NOT change the cross-repo size-84 contract below and
+        // RESERVED block — so it does NOT change the cross-repo size-85 contract below and
         // requires no byte-for-byte edit to the sibling ReservedNames copies.
         assertThat(ReservedNames.RESERVED).doesNotContain("system");
     }
