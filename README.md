@@ -303,7 +303,7 @@ Gaps for their enforcement). Measured 2026-10-15 on this README's branch merged 
   OFF. If the gate is on but the keystore file is absent, it falls back to plain HTTP with a warning,
   so a misconfigured pod never crash-loops on boot.
 - **Reserved-username canonical sync (2.3.3, extended in 2.4.1)**: `ReservedNames.RESERVED` carries
-  the full 84-label canonical set (`reserved/ReservedNames.java`), kept in sync with the independent
+  the full 82-label canonical set (`reserved/ReservedNames.java`), kept in sync with the independent
   copies in `hugmesh-federation-api` and `hugmesh-actions`. Compared on 2026-10-07, the
   `hugmesh-actions` set is identical, and the `hugmesh-federation-api` set differs only in the case of
   `remoteEntry.json`. 2.4.1 reconciled canonical `reserved-prefixes.yaml` revisions 7-9: `hmdm` and
