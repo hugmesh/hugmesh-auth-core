@@ -200,8 +200,8 @@ Gaps for their enforcement). Measured 2026-10-15 on this README's branch merged 
 `spotbugs/exclude-filter.xml` triaged the 8 `EI_EXPOSE_REP2` findings (see Known Gaps).
 
 ## Current State
-- **Version 2.7.0-beta.6** on the unified HugMesh baseline: **Spring Boot 4.0.7 / Spring Cloud 2025.1.2 /
-  Java 25 LTS** (eclipse-temurin:25), inherited from `hugmesh-parent` (metapom) **2.10.0-beta.3**. The
+- **Version 2.7.0-beta.6** on the unified HugMesh baseline: **Spring Boot 4.0.11 / Spring Cloud 2025.1.2 /
+  Java 25 LTS** (eclipse-temurin:25), inherited from `hugmesh-parent` (metapom) **2.10.0-beta.5**. The
   version follows the org beta scheme (`MAJOR.MINOR.PATCH-beta.N`, [`RELEASING.md`](RELEASING.md)
   §0): 2.6.0 was never published, so its first published build is the beta. The parent
   runs **PMD + Checkstyle + SpotBugs** during `verify` and pins **testcontainers 2.0.5**. All three
@@ -303,7 +303,7 @@ Gaps for their enforcement). Measured 2026-10-15 on this README's branch merged 
   OFF. If the gate is on but the keystore file is absent, it falls back to plain HTTP with a warning,
   so a misconfigured pod never crash-loops on boot.
 - **Reserved-username canonical sync (2.3.3, extended in 2.4.1)**: `ReservedNames.RESERVED` carries
-  the full 82-label canonical set (`reserved/ReservedNames.java`), kept in sync with the independent
+  the full 84-label canonical set (`reserved/ReservedNames.java`), kept in sync with the independent
   copies in `hugmesh-federation-api` and `hugmesh-actions`. Compared on 2026-10-07, the
   `hugmesh-actions` set is identical, and the `hugmesh-federation-api` set differs only in the case of
   `remoteEntry.json`. 2.4.1 reconciled canonical `reserved-prefixes.yaml` revisions 7-9: `hmdm` and
