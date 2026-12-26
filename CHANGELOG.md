@@ -11,6 +11,10 @@ before (2.5.1 landed in `pom.xml` at `fe2bf3a` and in the README only at `dba8a8
 
 ---
 
+## 2.7.0-beta.7 — prepared 2026-12-26
+
+Version bump for the next org beta: builds on hugmesh-parent 2.10.0-beta.5 (Spring Boot 4.0.11, #56), reserves `home` and `building` as usernames (#54) and `apple-touch-icon.png` (reserved prefixes revision 12, #57), and runs the build and tests on pull requests (#52).
+
 ## 2.7.0-beta.6 — prepared 2026-12-17
 
 Version bump for the next beta: adds `CasdoorAdminClient#lookupEmail` (#47) and builds on hugmesh-parent 2.10.0-beta.3 (#46).
