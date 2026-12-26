@@ -506,8 +506,14 @@ This jar advances in step with the platform auth roadmap. The next steps:
   `app.mfa.enabled`, and per-role MFA defaults in hugmesh-generator's route-access seed (see Known
   Gaps).
 - Follow the wider platform roadmap where it touches account, session and MFA: multi-tenancy
-  superadmin, device-license registry, desktop app governance (SSO sudo), and OWASP pen-test plus
-  nuclei in CI.
+  superadmin, device-license registry and desktop app governance (SSO sudo).
+
+## Security scanning
+This jar has no HTTP surface of its own, so there is nothing here for a pen-test or a nuclei/DAST
+scan to target. Its CI instead runs OWASP Dependency-Check over the runtime jars it ships with
+(`.github/workflows/dependency-scan.yml`, on every pull request, on `main` and weekly), and the
+check fails on a finding at or above CVSS 7. Web scanning belongs to the services that use this
+jar and to the generator's pen-test harness (hugmesh-auth-core#29).
 
 _Checked on 2026-10-07 against `origin/main` of this repo at `2984fc8` (auth-core 2.5.1), and the
 consumer pins and generator manifest references re-checked on 2026-10-15 against this repo at

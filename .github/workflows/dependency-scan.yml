@@ -1,0 +1,234 @@
+# Dependency scan: OWASP Dependency-Check over the jars this library ships with
+# (hugmesh-auth-core#29, option a).
+#
+# WHY A DEPENDENCY SCAN AND NOT A PEN-TEST. auth-core is a library jar with no HTTP surface of
+# its own, so a nuclei or other DAST job would have nothing to scan. What it can carry into a
+# service is a known-bad dependency, so that is what this job checks. Web scanning stays with
+# the services that use this jar (matrix-ui#3, owncast-ui#1, wiki-bff-api#2 and the generator's
+# pen-test harness).
+#
+# SAME TOOL AS THE REST OF THE ORG. This follows the `sca` job in hugmesh-forum-bff-api's
+# ci.yml and the generator's `.pentest-sca` GitLab template: the owasp/dependency-check image
+# (unpinned `latest`, as they are), --failOnCVSS 7, HTML + SARIF + JSON reports, a month-keyed
+# NVD feed cache, and the NVD_API_KEY org secret passed in a private property file, never on
+# argv. See hugmesh-generator docs/NVD-API-KEY.md.
+#
+# THREE DIFFERENCES from forum-bff's job:
+#   * It scans the RESOLVED dependency jars, not the source tree. A checkout holds pom.xml and
+#     no jars, so scanning "." would find almost nothing. `dependency:copy-dependencies` with
+#     includeScope=runtime puts every compile and runtime jar (transitive ones included) in
+#     target/sca-deps, which is exactly what a consumer BFF inherits. Test-only jars are left
+#     out: they never ship.
+#   * False positives (a CPE that names another product than the jar) are suppressed in
+#     .github/dependency-check-suppressions.xml, each with its reason. Real findings never are.
+#   * The job FAILS on a finding at or above CVSS 7 (no continue-on-error), so a known-bad
+#     dependency shows as a red check. Required status checks cannot be set on this plan (see
+#     ci.yml), so it is advisory like `Build + test`: read it before merging. A weekly
+#     scheduled run also catches new CVEs filed against jars that have not changed.
+#
+# GitHub-hosted `ubuntu-latest`, written literally: this runs on pull_request and the repository
+# is public, so it must never name a self-hosted runner (ReleaseMetadataGuardTest checks this).
+# It reads packages and publishes nothing.
+name: Dependency scan
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    # Mondays 06:17 UTC: new CVEs land against unchanged jars.
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-scan-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sca:
+    name: Dependency scan (OWASP Dependency-Check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 25 (matches ci.yml and the release workflow)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # Same settings selection as ci.yml: the net.hugmesh upstreams (hugmesh-parent and
+      # hugmesh-commons) come from GitHub Packages through .github/maven-ci-settings.xml when
+      # PACKAGES_READ_TOKEN reaches the run. A fork PR has no token and cannot run this green.
+      - name: Resolve the runtime dependency jars
+        env:
+          UPSTREAM_PACKAGES_ACTOR: ${{ secrets.PACKAGES_READ_ACTOR || github.actor }}
+          UPSTREAM_PACKAGES_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          settings=settings.xml
+          if [ -n "${UPSTREAM_PACKAGES_TOKEN}" ]; then
+            settings=.github/maven-ci-settings.xml
+          fi
+          echo "maven settings: ${settings}"
+          ./mvnw -B -ntp -s "${settings}" dependency:copy-dependencies \
+            -DincludeScope=runtime -DoutputDirectory=target/sca-deps
+          count=$(find target/sca-deps -name '*.jar' | wc -l)
+          echo "resolved ${count} runtime jars"
+          if [ "${count}" -eq 0 ]; then
+            echo "::error::no runtime jars were resolved, so there is nothing to scan. This is NOT a clean result."
+            exit 1
+          fi
+          find target/sca-deps -name '*.jar' -printf '%f\n' | sort > target/sca-deps.txt
+
+      - name: Require Docker (say why, never silently skip)
+        run: |
+          set -euo pipefail
+          if ! docker version >/dev/null 2>&1; then
+            echo "::error::Docker is not available on this runner, and the scan runs the owasp/dependency-check image. Nothing was scanned."
+            exit 1
+          fi
+
+      # Month-keyed so the NVD feed re-syncs monthly, not on every run.
+      - name: Compute the NVD feed cache key
+        id: nvd
+        run: echo "month=$(date -u +%Y%m)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore/save the NVD feed cache
+        uses: actions/cache@v4
+        with:
+          path: .nvd-cache
+          key: nvd-cache-${{ steps.nvd.outputs.month }}
+          restore-keys: |
+            nvd-cache-
+
+      # Keyless, NVD throttles the feed download and Dependency-Check dies with exit 13. An org
+      # secret stored from an empty stdin looks the same as an unset one; both are caught here.
+      - name: Require the NVD_API_KEY org secret
+        id: nvdkey
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          set -euo pipefail
+          key="$(printf '%s' "${NVD_API_KEY:-}" | tr -d '[:space:]')"
+          if [ -z "${key}" ]; then
+            echo "::error::NVD_API_KEY org secret is empty or unset. OWASP Dependency-Check needs an activated NVD API key. See hugmesh-generator docs/NVD-API-KEY.md."
+            echo "missing=1" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          echo "missing=0" >> "$GITHUB_OUTPUT"
+
+      - name: OWASP Dependency-Check
+        id: scan
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+          SCA_SCAN_DIR: target/sca-deps
+          SCA_PROJECT: hugmesh-auth-core
+          SCA_FAIL_CVSS: "7"
+        run: |
+          set -uo pipefail
+          mkdir -p .nvd-cache reports/sca
+          # 0600 property file under RUNNER_TEMP, outside the workspace (never an artifact).
+          props="$(mktemp "${RUNNER_TEMP:-/tmp}/nvd.XXXXXX")"
+          chmod 600 "${props}"
+          printf 'nvd.api.key=%s\n' "$(printf '%s' "${NVD_API_KEY}" | tr -d '[:space:]')" > "${props}"
+          set +e
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
+            -v "${GITHUB_WORKSPACE}:/workspace" \
+            -v "${props}:/run/secrets/nvd.properties:ro" \
+            -w /workspace \
+            --entrypoint "" \
+            owasp/dependency-check:latest \
+            /usr/share/dependency-check/bin/dependency-check.sh \
+              --project "${SCA_PROJECT}" \
+              --scan "${SCA_SCAN_DIR}" \
+              --out "reports/sca" \
+              --data ".nvd-cache" \
+              --failOnCVSS "${SCA_FAIL_CVSS}" \
+              --enableExperimental \
+              --suppression .github/dependency-check-suppressions.xml \
+              --format HTML --format SARIF --format JSON \
+              --propertyfile /run/secrets/nvd.properties 2>&1 | tee reports/sca/dependency-check.log
+          rc=${PIPESTATUS[0]}
+          rm -f "${props}"
+          set -e
+          echo "rc=${rc}" >> "$GITHUB_OUTPUT"
+          exit "${rc}"
+
+      - name: Upload the scan reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-check-report
+          path: |
+            reports/sca/dependency-check-report.html
+            reports/sca/dependency-check-report.sarif
+            reports/sca/dependency-check-report.json
+            target/sca-deps.txt
+          if-no-files-found: warn
+          retention-days: 30
+
+      # Name the cause in the run summary, so an NVD problem never reads as a finding and a
+      # finding lists the jars and CVEs without opening the report.
+      - name: Report the verdict
+        if: always()
+        env:
+          SCAN_RC: ${{ steps.scan.outputs.rc }}
+          KEY_MISSING: ${{ steps.nvdkey.outputs.missing }}
+          SCA_FAIL_CVSS: "7"
+        run: |
+          set -euo pipefail
+          rc="${SCAN_RC:-}"
+          log=reports/sca/dependency-check.log
+          json=reports/sca/dependency-check-report.json
+          {
+            echo '## OWASP Dependency-Check (auth-core runtime jars)'
+            echo
+            if [ "${KEY_MISSING:-}" = "1" ]; then
+              echo '**DID NOT RUN: the `NVD_API_KEY` org secret is empty or unset.** NO COVERAGE.'
+              echo 'See hugmesh-generator `docs/NVD-API-KEY.md`.'
+            elif [ -z "${rc}" ]; then
+              echo '**DID NOT RUN.** An earlier step failed, so nothing was scanned. NO COVERAGE.'
+            elif [ "${rc}" = "0" ]; then
+              echo "**PASS**: no dependency finding at or above CVSS ${SCA_FAIL_CVSS}."
+            elif [ -f "${log}" ] && grep -q 'Invalid API Key' "${log}"; then
+              echo "**FAIL (exit ${rc}): NVD refused the API key.** A new key works only after its"
+              echo 'activation link is clicked. This is NOT a finding: nothing was scanned.'
+            elif [ -f "${log}" ] && grep -Eq 'Error updating the NVD Data|NvdApiRetryExceededException|Unable to continue dependency-check analysis' "${log}"; then
+              echo "**FAIL (exit ${rc}): the NVD feed update failed.** This is NOT a finding: nothing was scanned."
+            else
+              echo "**FAIL (exit ${rc})**: a runtime dependency has a finding at or above CVSS ${SCA_FAIL_CVSS}, or the scan errored."
+            fi
+            if [ -f "${json}" ]; then
+              echo
+              echo "Findings at or above CVSS ${SCA_FAIL_CVSS}:"
+              echo
+              python3 - "${json}" "${SCA_FAIL_CVSS}" <<'PY'
+          import json, sys
+          report = json.load(open(sys.argv[1]))
+          limit = float(sys.argv[2])
+          rows = []
+          for dep in report.get("dependencies", []):
+              for v in dep.get("vulnerabilities", []) or []:
+                  score = 0.0
+                  for k in ("cvssv4", "cvssv3", "cvssv2"):
+                      s = (v.get(k) or {})
+                      s = s.get("baseScore") or (s.get("cvssData") or {}).get("baseScore")
+                      if s:
+                          score = max(score, float(s))
+                  if score >= limit:
+                      rows.append((score, dep.get("fileName", "?"), v.get("name", "?")))
+          if not rows:
+              print("- none")
+          for score, jar, name in sorted(rows, reverse=True):
+              print(f"- `{jar}`: {name} (CVSS {score})")
+          PY
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
