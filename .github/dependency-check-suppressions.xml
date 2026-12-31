@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  OWASP Dependency-Check suppressions for .github/workflows/dependency-scan.yml.
+
+  ONLY false positives go here: a CPE that names a DIFFERENT product than the jar, or a CVE whose
+  affected versions cannot include the jar's. A real finding is fixed by bumping the dependency,
+  never by adding it here. Each entry says why it is wrong, so a reader can check it.
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+
+  <!-- spring-boot-netty, spring-boot-reactor-netty and spring-boot-starter-reactor-netty are Spring Boot's own Netty modules (versioned with Boot,
+       4.0.x). The name match maps it to the Netty project itself at version 4.0.x, so it inherits
+       every Netty CVE since 2015. Netty's real jars (netty-transport, netty-codec-*) are scanned
+       on their own and are NOT suppressed. -->
+  <suppress>
+    <notes>Spring Boot's spring-boot-*netty modules are Spring Boot modules, not Netty; Netty's own jars are scanned separately.</notes>
+    <filePath regex="true">.*[/\\]spring-boot-([a-z]+-)*netty-[0-9][^/\\]*\.jar$</filePath>
+    <cpe>cpe:/a:netty:netty</cpe>
+  </suppress>
+
+  <!-- reactor-netty-core is Project Reactor's library (1.3.x). The name match maps it to Netty at
+       version 1.3.x, a version that never existed, which pulls in every Netty CVE including ones
+       from 2015 and 2019. Reactor Netty's own CVEs use the vmware/reactor_netty CPE and are kept. -->
+  <suppress>
+    <notes>reactor-netty-core is Reactor Netty, not Netty 1.3.x; only the netty:netty CPE is suppressed.</notes>
+    <filePath regex="true">.*[/\\]reactor-netty-[a-z0-9-]*-[0-9][^/\\]*\.jar$</filePath>
+    <cpe>cpe:/a:netty:netty</cpe>
+  </suppress>
+
+  <!-- spring-boot-liquibase is Spring Boot's Liquibase auto-configuration module (4.0.x, Boot's
+       version). The name match maps it to Liquibase 4.0.x and so to CVE-2022-0839, which affects
+       Liquibase before 4.8.0. liquibase-core itself is scanned on its own and is NOT suppressed. -->
+  <suppress>
+    <notes>spring-boot-liquibase is a Spring Boot module, not Liquibase 4.0.x; liquibase-core is scanned separately.</notes>
+    <filePath regex="true">.*[/\\]spring-boot-liquibase-[0-9][^/\\]*\.jar$</filePath>
+    <cpe>cpe:/a:liquibase:liquibase</cpe>
+  </suppress>
+
+  <!-- CVE-2018-1258 affects Spring Security 5.0.5 used with Spring Framework 5.0.5 only. NVD's
+       record has no upper bound, so every later Spring Security jar matches it. These are 7.x. -->
+  <suppress>
+    <notes>CVE-2018-1258 is Spring Security 5.0.5 with Spring Framework 5.0.5; these jars are 7.x.</notes>
+    <filePath regex="true">.*[/\\]spring-security-[a-z0-9-]*-7\.[^/\\]*\.jar$</filePath>
+    <vulnerabilityName>CVE-2018-1258</vulnerabilityName>
+  </suppress>
+
+  <!-- spring-security-oauth2-* (part of Spring Security 7) is not the retired Spring Security
+       OAuth project (spring-security-oauth 2.x), which has its own CPE. -->
+  <suppress>
+    <notes>spring-security-oauth2-* is Spring Security 7, not the retired Spring Security OAuth project.</notes>
+    <filePath regex="true">.*[/\\]spring-security-oauth2-[a-z0-9-]*-7\.[^/\\]*\.jar$</filePath>
+    <cpe>cpe:/a:pivotal:spring_security_oauth</cpe>
+  </suppress>
+  <suppress>
+    <notes>spring-security-oauth2-* is Spring Security 7, not the retired Spring Security OAuth project.</notes>
+    <filePath regex="true">.*[/\\]spring-security-oauth2-[a-z0-9-]*-7\.[^/\\]*\.jar$</filePath>
+    <cpe>cpe:/a:pivotal_software:spring_security_oauth</cpe>
+  </suppress>
+
+</suppressions>
