@@ -66,7 +66,7 @@
        3.5.0 or later (the other DOMPurify CVEs are fixed by 5.36.0 and are NOT suppressed). -->
   <suppress>
     <notes>CVE-2026-144292 needs DOMPurify's SAFE_FOR_TEMPLATES option, which Swagger UI never enables; remove once Swagger UI bundles DOMPurify 3.5.0+.</notes>
-    <filePath regex="true">.*[/\\]swagger-ui-[0-9][^/\\]*\.jar$</filePath>
+    <filePath regex="true">.*[/\\]swagger-ui-[0-9][^/\\]*\.jar([/\\].*)?$</filePath>
     <vulnerabilityName>CVE-2026-144292</vulnerabilityName>
   </suppress>
 
