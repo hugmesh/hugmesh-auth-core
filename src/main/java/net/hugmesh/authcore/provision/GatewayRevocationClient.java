@@ -1,9 +1,7 @@
 package net.hugmesh.authcore.provision;
 
-import net.hugmesh.authcore.casdoor.CasdoorServiceTokenClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -12,7 +10,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.function.Supplier;
 
 /**
  * Best-effort HTTP client for the gateway's internal revocation write surface
@@ -35,16 +32,13 @@ import java.util.function.Supplier;
  * propagates to all gateway replicas within one poll cycle rather than only one pod
  * seeing the request.
  *
- * <p><b>Security.</b> The gateway endpoint requires {@code ROLE_ADMIN} and reads the caller's
- * domain from the validated issuer of a Casdoor JWT, so a shared secret cannot be used here.
- * This client signs in as its OWN Casdoor application (client credentials, see
- * {@link CasdoorServiceTokenClient}), never with the token of the person who clicked, set by
- * {@code broker.gateway-revocation.{casdoor-base-url,client-id,client-secret}}. That
- * application must name {@code ROLE_ADMIN} in its token and allow no grant but
- * {@code client_credentials}. There is deliberately NO fallback to
- * {@code app.casdoor.platform.*}: that application's token carries no role, so every call
- * would be refused. Enabled without all three settings, the client warns at start-up and
- * calls without a token, which the gateway answers with 401.
+ * <p><b>Security.</b> The gateway endpoint requires {@code ROLE_ADMIN}. This client
+ * presents the admin-bff's own service-account JWT (issued by Casdoor with the admin
+ * role), which the gateway's resource-server config accepts. For in-cluster calls the
+ * JWT is sourced from the request's {@code Authorization} header passed through; for
+ * background loop calls (ban→revoke triggered from the reconcile tick, not an HTTP
+ * request) a service-account token is injected separately — see
+ * {@code broker.gateway-url} + {@code broker.gateway-service-token}.
  *
  * <p><b>Best-effort.</b> A failed call is LOGGED and swallowed — the authoritative ban
  * state is the {@code access_suspension} Postgres row (which the single-writer reconcile
@@ -69,54 +63,12 @@ public class GatewayRevocationClient {
 
     private final boolean enabled;
     private final WebClient client;
-    /** Supplies the bearer of this service's own Casdoor application; null = none configured. */
-    private final Supplier<Mono<String>> serviceToken;
 
-    @Autowired
     public GatewayRevocationClient(
             @Value("${broker.gateway-revocation.enabled:false}") boolean enabled,
-            @Value("${broker.gateway-url:http://hugmesh-pki-gateway.hugmesh-pki.svc.cluster.local:8080}") String gatewayUrl,
-            @Value("${broker.gateway-revocation.casdoor-base-url:}") String casdoorBaseUrl,
-            @Value("${broker.gateway-revocation.client-id:}") String clientId,
-            @Value("${broker.gateway-revocation.client-secret:}") String clientSecret) {
-        this(enabled, gatewayUrl, tokenSupplier(enabled, casdoorBaseUrl, clientId, clientSecret));
-    }
-
-    /** A client that sends no token (the gateway refuses it unless it is a test stand-in). */
-    public GatewayRevocationClient(boolean enabled, String gatewayUrl) {
-        this(enabled, gatewayUrl, null);
-    }
-
-    GatewayRevocationClient(boolean enabled, String gatewayUrl, Supplier<Mono<String>> serviceToken) {
+            @Value("${broker.gateway-url:http://hugmesh-pki-gateway.hugmesh-pki.svc.cluster.local:8080}") String gatewayUrl) {
         this.enabled = enabled;
         this.client = WebClient.builder().baseUrl(gatewayUrl).build();
-        this.serviceToken = serviceToken;
-    }
-
-    private static Supplier<Mono<String>> tokenSupplier(
-            boolean enabled, String casdoorBaseUrl, String clientId, String clientSecret) {
-        if (!enabled) return null;
-        if (isBlank(casdoorBaseUrl) || isBlank(clientId) || isBlank(clientSecret)) {
-            log.warn("[gateway-revocation] enabled, but broker.gateway-revocation.* has no complete "
-                            + "service credential (casdoor-base-url set={}, client-id set={}, client-secret set={}): "
-                            + "the gateway will refuse every call with 401",
-                    !isBlank(casdoorBaseUrl), !isBlank(clientId), !isBlank(clientSecret));
-            return null;
-        }
-        return new CasdoorServiceTokenClient(
-                WebClient.builder().baseUrl(casdoorBaseUrl.trim()).build(), clientId.trim(), clientSecret.trim());
-    }
-
-    private static boolean isBlank(String v) {
-        return v == null || v.isBlank();
-    }
-
-    /** Send the request with the service bearer; a failed sign-in is an error and nothing is sent. */
-    private Mono<Void> send(WebClient.RequestHeadersSpec<?> request) {
-        Mono<WebClient.RequestHeadersSpec<?>> ready = serviceToken == null
-                ? Mono.just(request)
-                : serviceToken.get().map(t -> request.headers(h -> h.setBearerAuth(t)));
-        return ready.flatMap(r -> r.retrieve().toBodilessEntity()).then();
     }
 
     public boolean enabled() {
@@ -223,9 +175,12 @@ public class GatewayRevocationClient {
         if (reason != null) body.put("reason", reason);
         body.put("ttlSeconds", ttlSeconds > 0 ? ttlSeconds : DEFAULT_TTL_SECONDS);
         log.debug("[gateway-revocation] POST /api/gateway/revocations key={}", key);
-        return send(client.post().uri("/api/gateway/revocations")
+        return client.post().uri("/api/gateway/revocations")
                 .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(body));
+                .bodyValue(body)
+                .retrieve()
+                .toBodilessEntity()
+                .then();
     }
 
     private Mono<Void> deleteRevocation(String key) {
@@ -234,6 +189,9 @@ public class GatewayRevocationClient {
             return Mono.empty();
         }
         log.debug("[gateway-revocation] DELETE /api/gateway/revocations/{}", key);
-        return send(client.delete().uri("/api/gateway/revocations/{key}", key));
+        return client.delete().uri("/api/gateway/revocations/{key}", key)
+                .retrieve()
+                .toBodilessEntity()
+                .then();
     }
 }
