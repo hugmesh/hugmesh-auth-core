@@ -103,12 +103,9 @@ public final class ReservedNames {
             // filename is "remoteEntry.json" — this set's match is documented
             // case-insensitive and isReserved() always lower-cases the candidate.
             "index.html", "favicon.ico", "importmap.json", "remoteentry.json",
-            // the fe-gateway route that sends a domain's own touch icon to admin-bff
-            // (canonical reserved-prefixes.yaml rev 12, hugmesh-generator#1587)
-            "apple-touch-icon.png",
             // NOTE: the neutral @system notification SENDER (Notifications PR3) is reserved
             // via the SEPARATE RESERVED_PLATFORM_INTERNAL set below — NOT this canonical
-            // cross-repo RESERVED block — so it stays out of the size-85 canonical-sync
+            // cross-repo RESERVED block — so it stays out of the size-84 canonical-sync
             // contract while isReserved on the @system handle still fails closed.
             // (Do NOT quote that handle as a string literal here: the canonical
             // reserved-prefix validator harvests every quoted token inside this
@@ -135,7 +132,7 @@ public final class ReservedNames {
      * PLATFORM-INTERNAL reserved labels — names the PLATFORM ITSELF mints and which
      * therefore must never be claimable by a human-provisioned identity, but which are
      * NOT part of the cross-repo {@link #RESERVED} canonical-sync contract (so adding one
-     * here does NOT change the size-85 canonical guard, nor require a byte-for-byte edit
+     * here does NOT change the size-84 canonical guard, nor require a byte-for-byte edit
      * to the four sibling {@code ReservedNames} copies).
      *
      * <p>{@code system} is the per-domain neutral {@code @system} notifications sender
